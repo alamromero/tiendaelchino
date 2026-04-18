@@ -31,7 +31,7 @@ export class homehttpServices {
     manana.setDate(manana.getDate() + 1);
 
     const { data, error } = await this.supabase.client
-      .from('vw_historial_facturas')
+      .from('vw_historial_facturas_pagadas')
       .select(`
         id, 
         total, 

@@ -8,10 +8,10 @@ export class HistorialhttpServices {
   
   constructor(private supabase: SupabaseService) {}
 
-  // 1. Para la tabla de historial
+  // 1. Para la tabla de historial si ocupas historial_factura_trae todas, pendiente, pagadas y anuladas
   async getHistorial(limit = 20) {
     const { data, error } = await this.supabase.client
-      .from('vw_historial_facturas')
+      .from('vw_historial_facturas_pagadas')
       .select('*')
       .order('id', { ascending: false })
       .limit(limit);

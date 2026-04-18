@@ -45,3 +45,19 @@
     box-shadow: 0 0 0 0.25rem rgba(32, 107, 196, 0.25);
   }
 }
+/* Asegura que la lista flotante sea sólida y visible */
+.list-group.position-absolute {
+    border: 1px solid rgba(0,0,0,0.1);
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.list-group-item-action {
+    background-color: #ffffff !important; /* Fondo sólido */
+    color: #1d273b !important;           /* Texto oscuro */
+    z-index: 10000;
+}
+
+.list-group-item-action:hover {
+    background-color: #f1f5f9 !important; /* Color gris claro al pasar el mouse */
+}

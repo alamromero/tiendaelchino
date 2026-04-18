@@ -9,11 +9,64 @@ import { environment } from '../../environments/environment';
 export class SupabaseService {
   private supabase: SupabaseClient;
   private sessionKey: string = 'sb-session'
+  // Nueva llave para guardar los datos de tu tabla (roles, nombre, etc)
+  private userExtraKey: string = 'user-data';
 
   constructor() {
-    this.supabase = createClient(environment.apiUrl, environment.apiToken);
+    //this.supabase = createClient(environment.apiUrl, environment.apiToken);
+    
+    this.supabase = createClient(environment.apiUrl, environment.apiToken, {
+      auth: {
+        autoRefreshToken: false, // Detiene el error de red infinito
+        persistSession: false,   // Evita conflictos con sesiones viejas
+        detectSessionInUrl: false
+      }
+    });
+    
     this.restoreSession();
     this.listenSessionChange();
+  }
+
+  // --- Lógica de Inicio de Sesión personalizada ---
+  async signIn(email: string, pass: string) {
+    // 1. Autenticación en Supabase Auth
+    const { data: authData, error: authError } = await this.supabase.auth.signInWithPassword({
+      email,
+      password: pass,
+    });
+
+    if (authError) throw authError;
+
+    // 2. Traer datos de tu tabla 'usuario' usando el id_login
+    const { data: userData, error: dbError } = await this.supabase
+      .from('usuario')
+      .select('*')
+      .eq('id_login', authData.user.id)
+      .single();
+
+    if (dbError) {
+      await this.signOut(); // Si no existe en tu tabla, lo sacamos de Auth
+      throw new Error('El usuario no está registrado en la base de datos de la aplicación.');
+    }
+
+    // 3. Verificar si el usuario está activo
+    if (!userData.activo) {
+      await this.signOut();
+      throw new Error('Tu cuenta está desactivada. Contacta al administrador.');
+    }
+
+    // 4. Guardar los datos extendidos (roles, etc) en SessionStorage
+    sessionStorage.setItem(this.userExtraKey, JSON.stringify(userData));
+    
+    return { authData, userData };
+  }
+
+  // --- Métodos de utilidad ---
+  
+  // Para obtener el tipo de usuario/permisos en cualquier parte de la app
+  getUsuarioData() {
+    const data = sessionStorage.getItem(this.userExtraKey);
+    return data ? JSON.parse(data) : null;
   }
 
   private listenSessionChange() {
@@ -22,6 +75,7 @@ export class SupabaseService {
         sessionStorage.setItem(this.sessionKey, JSON.stringify(session));
       } else {
         sessionStorage.removeItem(this.sessionKey);
+        sessionStorage.removeItem(this.userExtraKey); // Limpiar datos extra al salir linea nueva
       }
     });
   }
@@ -50,6 +104,8 @@ export class SupabaseService {
 
   async signOut() {
     await this.supabase.auth.signOut();
+    sessionStorage.removeItem(this.sessionKey);//esto es nuevo y la siguiente linea
+    sessionStorage.removeItem(this.userExtraKey);
   }
 
   rpc(fn: string, params?: object) {

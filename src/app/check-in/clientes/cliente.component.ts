@@ -3,12 +3,13 @@ import { CurrencyPipe, DatePipe, TitleCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ClientesService } from './services/clientes.service';
 import { Router } from '@angular/router'; // Importa el Router
+import { BreadcrumbsComponent } from '../../components/Breadcrumbs/breadcrumbs.component'; // Asegura la ruta
 
 @Component({
   //selector: 'app-cliente.component', //le quitare el .compnent, para ver que pasa sino funciona lo devuelvo
   selector: 'app-cliente',
   standalone: true,
-  imports: [CurrencyPipe, DatePipe, TitleCasePipe, FormsModule],
+  imports: [CurrencyPipe, DatePipe, TitleCasePipe, FormsModule, BreadcrumbsComponent],
   templateUrl: './cliente.component.html',
   styleUrl: './cliente.component.scss',
 })

@@ -4,6 +4,7 @@ import { DatePipe,CurrencyPipe } from '@angular/common';
 import { NgApexchartsModule } from "ng-apexcharts"; // 1. Importar la librería
 import { ActivatedRoute } from '@angular/router'; // Para leer parámetros
 import { ClientesService } from '../clientes/services/clientes.service';
+import { BreadcrumbsComponent } from '../../components/Breadcrumbs/breadcrumbs.component'; // Asegura la ruta
 import { VentasHttpServices } from '../services/ventas-https.services';
 import {
   ChartComponent,
@@ -27,7 +28,7 @@ export type ChartOptions = {
 
 @Component({
   selector: 'app-historial',
-  imports: [NgApexchartsModule,DatePipe,CurrencyPipe],
+  imports: [NgApexchartsModule,DatePipe,CurrencyPipe, BreadcrumbsComponent],
   templateUrl: './historial.component.html',
   styleUrl: 'historial.component.scss',
 })

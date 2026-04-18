@@ -44,12 +44,25 @@
       <div class="card">
         <div class="card-header d-flex justify-content-between">
           <h3 class="card-title">Productos para ingresar</h3>
-          <button class="btn btn-success" (click)="registrarEntradaCompleta()"
-            [disabled]="selectedProductsList.length === 0 || isSaving">
-            <span *ngIf="isSaving" class="spinner-border spinner-border-sm me-2" role="status"></span>
-
-            {{ isSaving ? 'Procesando...' : 'Registrar ' + selectedProductsList.length + ' Productos' }}
+          <div class="btn-list">
+          <button type="button" class="btn btn-outline-primary" 
+          data-bs-toggle="modal" 
+          data-bs-target="#modal-entrada">
+          <app-icon name="Plus" [size]="18"></app-icon>
+          Nueva Entrada
           </button>
+
+          <button class="btn btn-success" 
+          (click)="registrarEntradaCompleta()"
+          [disabled]="selectedProductsList.length === 0 || isSaving">
+    
+          @if (isSaving) {
+          <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+          }
+
+    {{ isSaving ? 'Procesando...' : 'Registrar ' + selectedProductsList.length + ' Productos' }}
+  </button>
+</div>
         </div>
         <div class="table-responsive">
           <table class="table card-table table-vcenter">
@@ -184,4 +197,240 @@
     </div>
   </div>
 </div>
+
 <div class="modal-backdrop fade show" *ngIf="showModal || isCreateModalActive"></div>
+<!---modal para entrada de productos--->
+<!---
+<div class="modal modal-blur fade" id="modal-entrada" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-full-width modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Nueva Entrada de Mercancía</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      
+      <div class="modal-body">
+        <div class="row">
+          <div class="col-md-4">
+            <label class="form-label">Proveedor</label>
+            <select class="form-select" [(ngModel)]="nuevaEntrada.id_proveedor">
+              <option *ngFor="let p of proveedores" [value]="p.id">{{p.nombre}}</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Sucursal Destino</label>
+            <select class="form-select" [(ngModel)]="nuevaEntrada.id_sucursal">
+              <option *ngFor="let s of sucursales" [value]="s.id">{{s.nombre}}</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">Evidencia (URL/Ref)</label>
+            <input type="text" class="form-control" [(ngModel)]="nuevaEntrada.evidencia" placeholder="Link de foto o # factura">
+          </div>
+        </div>
+
+        <hr>
+
+        <div class="row mb-3 align-items-end">
+          <div class="col">
+           <div class="col-md-6 position-relative">
+          <label class="form-label">Buscar Producto</label>
+          <div class="input-icon">
+          <span class="input-icon-addon">
+            <app-icon name="Search" [size]="16"></app-icon>
+          </span>
+          <input type="text" 
+           class="form-control" 
+           [(ngModel)]="textoBusqueda" 
+           (input)="filtrarProductos()"
+           placeholder="Nombre o código del producto...">
+          </div>
+
+  @if (articulosFiltrados.length > 0) {
+    <div class="list-group position-absolute w-100 shadow-lg" style="z-index: 1050; top: 70px;">
+      @for (art of articulosFiltrados; track art.id) {
+        <button type="button" 
+                class="list-group-item list-group-item-action"
+                (click)="seleccionarProducto(art)">
+          <div class="d-flex justify-content-between">
+            <strong>{{ art.nombre }}</strong>
+            <span class="text-muted small">Stock: {{ art.stock }}</span>
+          </div>
+        </button>
+      }
+    </div>
+  }
+  </div>
+
+  <div class="col-md-2">
+  <label class="form-label">Costo Neto</label>
+  <input type="number" class="form-control" #costoInput placeholder="0.00">
+  </div>
+  <div class="col-md-2">
+  <label class="form-label">Cantidad</label>
+  <input type="number" class="form-control" #cantInput value="1">
+  </div>
+  <div class="col-md-2">
+  <label class="form-label">&nbsp;</label>
+  <button class="btn btn-primary" 
+            (click)="agregarAlCarrito(productoSeleccionado, cantInput.value, costoInput.value, productoSeleccionado?.precio_venta)">
+      <app-icon name="Plus" [size]="18"></app-icon>
+      Agregar
+    </button>
+  </div>
+          
+        </div>
+
+        <div class="table-responsive" style="max-height: 300px;">
+          <table class="table table-vcenter card-table">
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th>Cantidad</th>
+                <th>Costo Unit.</th>
+                <th>Subtotal</th>
+                <th class="w-1"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let item of listaDetalles; let i = index">
+                <td>{{ item.nombre_producto }}</td>
+                <td>{{ item.cantidad }}</td>
+                <td>{{ item.costo_neto_detalle | currency }}</td>
+                <td>{{ (item.cantidad * item.costo_neto_detalle) | currency }}</td>
+                <td>
+                  <a (click)="quitarDetalle(i)" class="text-danger cursor-pointer">Eliminar</a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div class="me-auto">
+          <div class="h3 mb-0">Total Neto: {{ nuevaEntrada.costo_neto | currency:'NIO':'symbol' }}</div>
+        </div>
+        <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-primary ms-auto" (click)="guardarEntrada()" [disabled]="isSaving">
+          Confirmar Entrada
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+modal para entrada de productos--->
+<div class="modal modal-blur fade" id="modal-entrada" tabindex="-1" role="dialog" [attr.aria-hidden]="null"> ```">
+  <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Nueva Entrada de Mercancía</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      
+      <div class="modal-body">
+        <div class="row mb-3">
+          <div class="col-md-6">
+            <label class="form-label">Proveedor</label>
+            <select class="form-select" [(ngModel)]="nuevaEntrada.id_proveedor">
+              <option [ngValue]="null" disabled>Seleccione un proveedor...</option>
+              <option *ngFor="let p of proveedores" [value]="p.id">{{p.nombre}}</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Sucursal Destino</label>
+            <select class="form-select" [(ngModel)]="nuevaEntrada.id_sucursal">
+              <option *ngFor="let s of sucursales" [value]="s.id">{{s.nombre}}</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card bg-light-lt">
+          <div class="card-body">
+            <div class="row g-2 align-items-end">
+              <div class="col-md-5 position-relative">
+                <label class="form-label">Producto</label>
+                <div class="input-icon">
+                  <span class="input-icon-addon"><app-icon name="Search" [size]="16" /></span>
+                  <input type="text" class="form-control" [(ngModel)]="textoBusqueda" (input)="filtrarProductos()" placeholder="Nombre o SKU...">
+                </div>
+                @if (articulosFiltrados.length > 0) {
+                  <div class="list-group position-absolute w-100 shadow-lg" style="z-index: 9999; top: 70px; background-color: white;">
+                    @for (art of articulosFiltrados; track art.id) {
+                      <button type="button" class="list-group-item list-group-item-action bg-white" (click)="seleccionarProducto(art)">
+                        <div class="d-flex justify-content-between">
+                          <strong class="text-dark">{{ art.nombre }}</strong>
+                          <span class="badge bg-blue-lt">Stock: {{ art.stock }}</span>
+                        </div>
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+
+              <div class="col-md-2">
+                <label class="form-label">Costo Neto</label>
+                <input type="number" class="form-control" #costoInput placeholder="0.00">
+              </div>
+
+              <div class="col-md-2">
+                <label class="form-label">Cantidad</label>
+                <input type="number" class="form-control" #cantInput value="1">
+              </div>
+
+              <div class="col-md-3">
+                <button class="btn btn-primary w-100" (click)="agregarAlCarrito(cantInput, costoInput)">
+                  <app-icon name="Plus" [size]="18" class="me-1" />
+                  Agregar a lista
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-responsive mt-3" style="max-height: 250px;">
+          <table class="table table-vcenter table-mobile-md card-table">
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th class="text-center">Cant.</th>
+                <th class="text-end">Costo Unit.</th>
+                <th class="text-end">Subtotal</th>
+                <th class="w-1"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of listaDetalles; track $index) {
+                <tr>
+                  <td data-label="Producto">{{ item.nombre_producto }}</td>
+                  <td data-label="Cant." class="text-center">{{ item.cantidad }}</td>
+                  <td data-label="Costo" class="text-end text-muted">{{ item.costo_neto_detalle | currency:'NIO':'symbol' }}</td>
+                  <td data-label="Subtotal" class="text-end font-weight-bold">{{ (item.cantidad * item.costo_neto_detalle) | currency:'NIO':'symbol' }}</td>
+                  <td>
+                    <button class="btn btn-icon btn-ghost-danger" (click)="quitarDetalle($index)">
+                      <app-icon name="Trash" [size]="16" />
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-footer d-flex justify-content-between">
+        <div class="d-flex align-items-center">
+          <span class="text-muted me-2">Total Neto:</span>
+          <span class="h2 mb-0 text-primary">{{ nuevaEntrada.costo_neto | currency:'NIO':'symbol' }}</span>
+        </div>
+        <div class="btn-list">
+          <button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal" (click)="cerrarModalLimpio()">Cancelar</button>
+          <button type="button" class="btn btn-success" (click)="guardarEntrada()" [disabled]="isSaving || listaDetalles.length === 0">
+            @if (isSaving) { <span class="spinner-border spinner-border-sm me-2"></span> }
+            Confirmar Entrada
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
