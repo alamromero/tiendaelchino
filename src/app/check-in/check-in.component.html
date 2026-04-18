@@ -378,12 +378,12 @@
         <div class="btn-list mt-3">
           <button
             class="btn btn-primary w-100 py-2"
-            [disabled]="carrito.length === 0 || !clienteSeleccionado?.id"
-            (click)="abrirModalPago()"
+            [disabled]="carrito.length === 0 || !clienteSeleccionado?.id || cargando"
+            (click)="enviarACaja()" 
           >
-            <i class="ti ti-cash me-2"></i> PROCESAR PAGO
+            <i class="ti ti-cash me-2"></i> ENVIAR A CAJA
           </button>
-          
+              <!-- en virtud de enviara a caja hjabia abrirModalPago -->
         </div>
       </div>
     </div>
@@ -543,3 +543,7 @@
   [soloModal]="true"
   (clienteGuardado)="seleccionarCliente($event)">
 </app-cliente>
+<app-breadcrumb 
+  paginaActual="Facturaciòn" 
+  moduloPadre="Facturaciòn">
+</app-breadcrumb>

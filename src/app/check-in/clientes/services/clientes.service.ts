@@ -39,9 +39,9 @@ async saveClienteRPC(c: any) {
 
   async obtener_Historial(clienteId?: number) {
   let query = this.supabase.client
-    .from('vw_historial_facturas') // Tu vista de SQL
+    .from('vw_historial_facturas_pagadas') // Tu vista de SQL
     .select('*')
-    .order('fecha_venta', { ascending: false });
+    .order('fecha_facturacion', { ascending: false });
 
   // Si pasamos un ID, filtramos la consulta
   if (clienteId) {
@@ -88,7 +88,7 @@ async obtener_Clientes() {
 
 async getVentasPorCliente(id: string) {
   const { data, error } = await this.supabase.client
-    .from('vw_historial_facturas')
+    .from('vw_historial_facturas_pagadas')
     .select('*')
     .eq('id_cliente', id) // <-- Verifica que en Supabase se llame así
     .order('fecha_facturacion', { ascending: false });

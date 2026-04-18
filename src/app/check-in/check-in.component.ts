@@ -13,8 +13,9 @@ import { CurrencyPipe,TitleCasePipe } from '@angular/common'; // 1. Importa el p
 import { AuthService } from '../login/services/auth.service';
 //import { ClientesService } from './services/clientes.service';
 import { Cliente } from './interfaces/cliente.interface';
-import { from } from 'rxjs'; // Importante importar 'from'
+import { from,firstValueFrom } from 'rxjs'; // Importante importar 'from'
 import { ClienteComponent } from './clientes/cliente.component';
+import { BreadcrumbsComponent } from '../components/Breadcrumbs/breadcrumbs.component'; // Asegura la ruta
 
 
 //import * as QRCode from 'qrcode'; //falta instalar npm install qrcode
@@ -25,7 +26,7 @@ import { ClienteComponent } from './clientes/cliente.component';
   templateUrl: './check-in.component.html',
   styleUrl: './check-in.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, CurrencyPipe,TitleCasePipe,ClienteComponent], //estos estaban importados TextComponent, ProductImagesComponent, ProductColorsComponent, ProductSizesComponent,
+  imports: [FormsModule, CurrencyPipe,TitleCasePipe,ClienteComponent,BreadcrumbsComponent], //estos estaban importados TextComponent, ProductImagesComponent, ProductColorsComponent, ProductSizesComponent,
 })
 export class CheckInComponent implements OnInit {
   //constructor() {}
@@ -92,6 +93,9 @@ export class CheckInComponent implements OnInit {
   public totalItemsFiltrados: number = 0;
   //esta es para los filtros de categorias
   productosFiltrados: any[] = []; // Esta es la que usaremos en el @for de la vista
+  //variables apra modo edicion de factura
+  modoEdicion: boolean = false;
+  idFacturaOriginal: number | null = null; // o string, según tu DB
 
   constructor(
     private service: VentasHttpServices,
@@ -591,7 +595,7 @@ export class CheckInComponent implements OnInit {
 
         // Buscamos automáticamente al Consumidor Final para dejarlo seleccionado
         const predeterminado = data.find((c) =>
-          c.nombre.toLowerCase().includes('jazmin'),
+          c.nombre.toLowerCase().includes('moises'),
         );
 
         if (predeterminado) {
@@ -670,6 +674,89 @@ export class CheckInComponent implements OnInit {
       this.modalInstance.hide();
     }
   }
+
+  //esto envia a caja ya no pasa por el modal
+  enviarACaja() {
+    if (this.cargando) {
+    return;
+  }
+  const usuarioActivo = this.usuarioauth.getCurrentUser();
+  //const idUsuarioActivo = this.usuarioauth.getUsuarioId(); 
+  const idUsuarioActivo = this.usuarioauth.getUsuarioNumerico(); 
+
+    if (!usuarioActivo) {
+      this.mostrarToast('errorUsuario'); // O un aviso de que la sesión expiró
+      return;
+    }
+
+    if (this.carrito.length === 0) {
+    alert("El carrito está vacío");
+    return;
+    }
+    // 2. Activamos el cargador
+    this.cargando = true;
+    this.errorMsg = '';
+    this.cdr.detectChanges();
+
+    const itemsProcesados = this.carrito.map((item) => {
+      // Calculamos el precio total de esta línea (sin IVA, el IVA es global o por factura)
+      const precioUnitario = item.empaqueSeleccionado?.precio || 0;
+      const cant = item.cantidad || 0;
+      const desc = item.descuentoPorLinea || 0; // Si tienes descuento por producto
+
+      return {
+        id_articulo_variante: item.id, // O el ID de la variante que tengas
+        cantidad_empaque: item.empaqueSeleccionado?.unidades_empaque || 1,
+        cantidad: cant,
+        precio_venta: precioUnitario,
+        descuento: desc,
+        precio_total: precioUnitario * cant - desc,
+      };
+    });
+
+    const payload = {
+      
+      id_cliente: this.clienteSeleccionado?.id,
+      id_usuario: usuarioActivo.id,
+      id_dependiente: idUsuarioActivo,
+      //id_usuario: usuarioActivo.id,
+      id_moneda: 1, // Ejemplo: 1 para Córdoba
+      tipo_pago: this.metodoPago, // 'Efectivo', 'Tarjeta'
+      tipo_cambio: this.tasaCambio,
+      subtotal: this.subtotal,
+      iva: this.calcularIVA(),
+      descuento: this.descuentoGlobal,
+      total: this.total,
+      p_items: itemsProcesados, //this.carrito, // Supabase recibe el JSONB directamente
+      id_sucursal: 1, // ID de tu sucursal actual
+    };
+    
+
+  
+  //console.log("Datos que van para facturar:", payload);
+  this.service.crearFactura(payload, 'Pendiente', null).subscribe({
+    next: (res: any) => {
+      //alert("Factura enviada a caja con éxito");
+      this.mostrarToast('ventaToast'); // Éxito //alert('Venta exitosa');
+        const facturaId = res.id;
+      this.ejecutarLimpiezaTotal();
+      // Apagamos aquí también por seguridad si el complete tarda
+      this.cargando = false; 
+      this.cdr.detectChanges();
+    },
+    error: (err) => {
+        console.error('Error al procesar la venta:', err); ///alert('Error al procesar la venta')
+        this.errorMsg = 'Error al procesar la venta. Intente nuevamente.';
+        this.mostrarToast('errorToast'); // Error
+        this.cdr.detectChanges();
+      },
+      complete: () => {
+        this.cargando = false;
+        this.cdr.detectChanges();
+      },
+  });
+}
+
   //termina la venta o sea procesar pago
    finalizarVenta() {
     const usuarioActivo = this.usuarioauth.getCurrentUser();
@@ -937,7 +1024,7 @@ export class CheckInComponent implements OnInit {
     // 1. Encabezado
     doc.setFontSize(14);
     doc.setFont('helvetica', 'bold');
-    doc.text('COMERCIAL JAZMIN', 40, 10, { align: 'center' });
+    doc.text('COSMETICOS MOISES', 40, 10, { align: 'center' });
     
     doc.setFontSize(8);
     doc.setFont('helvetica', 'normal');
@@ -947,7 +1034,7 @@ export class CheckInComponent implements OnInit {
     // 2. Info de Factura
     doc.text(`Factura: # ${factura.id}`, 5, 25);
     doc.text(`Fecha: ${new Date().toLocaleString()}`, 5, 29);
-    doc.text(`Cliente: ${factura.cliente?.nombre || 'Comercial Jazmin'}`, 5, 33);
+    doc.text(`Cliente: ${factura.cliente?.nombre || 'Cosmeticos Moises'}`, 5, 33);
     doc.text('-'.repeat(45), 5, 37);
 
     // 3. Detalle de Productos
@@ -1231,6 +1318,90 @@ handleKeyboardEvent(event: KeyboardEvent) {
 
   oscillator.start();
   oscillator.stop(audioCtx.currentTime + 0.3); // Más largo
+}
+
+// ventas.component.ts
+
+async confirmarVenta() {
+  const datosFactura = this.prepararDatos();
+  // Obtenemos el ID del usuario que está operando (Cajero o Dependiente)
+  const idUsuarioActivo = this.usuarioauth.getUsuarioId(); 
+
+  if (!idUsuarioActivo) {
+  alert("Error: Sesión no válida. Inicie sesión nuevamente.");
+  return;
+  }
+  if (this.modoEdicion && this.idFacturaOriginal) {
+    try {
+      
+      // 1. Anulamos la factura vieja y devolvemos stock
+      // Usamos firstValueFrom para esperar a que termine antes de crear la nueva
+      //await firstValueFrom(this.service.anularFactura(this.idFacturaOriginal!, idUsuarioActivo!));//esto daba error
+
+      // 2. Creamos la nueva ya pagada vinculada a la anterior
+      this.service.crearFactura(datosFactura, 'Pagada', this.idFacturaOriginal).subscribe({
+        next: (res) => {
+          alert("Factura editada y pagada con éxito");
+          this.router.navigate(['/caja']);
+        },
+        error: (err) => console.error("Error al crear nueva factura", err)
+      });
+    } catch (error) {
+      alert("Error al procesar la edición");
+      console.error(error);
+    }
+
+  } else {
+    // Flujo normal: Crear factura pendiente
+    this.service.crearFactura(datosFactura, 'Pendiente').subscribe({
+      next: () => {
+        alert("Enviado a caja");
+        this.ejecutarLimpiezaTotal();
+      }
+    });
+  }
+}
+
+prepararDatos() {
+  const usuarioActivo = this.usuarioauth.getCurrentUser();
+
+    if (!usuarioActivo) {
+      this.mostrarToast('errorUsuario'); // O un aviso de que la sesión expiró
+      return;
+    }
+
+    const itemsProcesados = this.carrito.map((item) => {
+      // Calculamos el precio total de esta línea (sin IVA, el IVA es global o por factura)
+      const precioUnitario = item.empaqueSeleccionado?.precio || 0;
+      const cant = item.cantidad || 0;
+      const desc = item.descuentoPorLinea || 0; // Si tienes descuento por producto
+
+      return {
+        id_articulo_variante: item.id, // O el ID de la variante que tengas
+        cantidad_empaque: item.empaqueSeleccionado?.unidades_empaque || 1,
+        cantidad: cant,
+        precio_venta: precioUnitario,
+        descuento: desc,
+        precio_total: precioUnitario * cant - desc,
+      };
+    });
+
+    const payload = {
+      
+      id_cliente: this.clienteSeleccionado?.id,
+      id_usuario: usuarioActivo.id,
+      id_moneda: 1, // Ejemplo: 1 para Córdoba
+      tipo_pago: this.metodoPago, // 'Efectivo', 'Tarjeta'
+      tipo_cambio: this.tasaCambio,
+      subtotal: this.subtotal,
+      iva: this.calcularIVA(),
+      descuento: this.descuentoGlobal,
+      total: this.total,
+      p_items: itemsProcesados, //this.carrito, // Supabase recibe el JSONB directamente
+      id_sucursal: 1, // ID de tu sucursal actual
+    };
+    this.cargando = true;
+    this.errorMsg = '';
 }
 
 }

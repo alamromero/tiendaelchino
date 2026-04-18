@@ -1,0 +1,170 @@
+<div class="page-header d-print-none">
+  <div class="container-xl">
+    <div class="row g-2 align-items-center">
+      <div class="col">
+        <h2 class="page-title">Módulo de Caja</h2>
+        <div class="text-muted mt-1">Facturas pendientes por cobrar</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="page-body">
+  <div class="container-xl">
+    
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="input-icon">
+          <span class="input-icon-addon"><i class="ti ti-search"></i></span>
+          <input type="text" [(ngModel)]="filtroBusqueda" (input)="aplicarFiltro()" class="form-control" placeholder="Buscar por cliente o número de ticket...">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-vcenter card-table table-striped">
+          <thead>
+            <tr>
+              <th>Ticket #</th>
+              <th>Cliente</th>
+              <th>Dependiente</th>
+              <th>Fecha</th>
+              <th>Total</th>
+              <th class="w-1">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (f of pendientesFiltrados; track f.id) {
+              <tr>
+                <td class="text-muted">#{{ f.id.toString().substring(0,5) }}</td>
+                <td><span class="font-weight-medium">{{ f.cliente?.nombre || 'Consumidor Final' }}</span></td>
+                <td><span class="badge bg-blue-lt">{{ f.dependiente?.correo }}</span></td>
+                <td>{{ f.fecha_facturacion | date:'dd/MM/yyyy' }}</td>
+                <td class="font-weight-bold">C$ {{ f.total | currency:'NIO':'symbol-narrow' }}</td>
+                <td class="text-end">
+                  <div class="d-flex flex-nowrap gap-2 justify-content-end">
+                  <button class="btn btn-icon btn-outline-success" title="Cobrar Factura" (click)='abrirCobro(f)'>
+                    <i class="ti ti-cash fs-2"></i>
+                  </button>
+                  <button class="btn btn-icon btn-outline-primary" title="Editar Factura" (click)='editarFactura(f)'>
+                    <i class="ti ti-edit fs-2"></i>
+                  </button>
+                  <button class="btn btn-icon btn-outline-danger" title="Anular Factura" (click)='anularFactura(f)'>
+                    <i class="ti ti-trash fs-2"></i>
+                  </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="text-center py-5 text-muted">
+                  @if (loading) { 
+                    <div class="spinner-border spinner-border-sm me-2"></div> Buscando ventas...
+                  } @else {
+                    No hay ventas pendientes en este momento.
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+<!--modal para pagar la factura-->
+<div class="modal modal-blur fade" 
+     id="pagoModal" 
+     #pagoModal 
+     tabindex="-1" 
+     aria-hidden="true">
+  
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content shadow-lg">
+      
+      <div class="modal-header">
+        <h5 class="modal-title">Finalizar Venta #{{ facturaSeleccionada?.id }}</h5>
+        <button type="button" class="btn-close" (click)="cerrarModal()"></button>
+      </div>
+
+      <div class="modal-body">
+        <div class="row">
+          <div class="col-12 mb-4 text-center">
+            <div class="text-muted uppercase fw-bold" style="font-size: 0.7rem;">Total a Pagar</div>
+            <div class="h1 text-primary mb-0" style="font-size: 2.5rem;">
+              {{ totalFactura | currency: 'NIO' : 'symbol-narrow' }}
+            </div>
+          </div>
+
+          <div class="col-6 mb-3">
+            <label class="form-label">Método de Pago</label>
+            <select class="form-select" [(ngModel)]="metodoPago">
+              <option value="Efectivo">Efectivo</option>
+              <option value="Tarjeta">Tarjeta</option>
+              <option value="Transferencia">Transferencia</option>
+            </select>
+          </div>
+
+          <div class="col-6 mb-3">
+            <label class="form-label">Moneda</label>
+            <select class="form-select" [(ngModel)]="monedaPago">
+              <option value="NIO">Córdobas (C$)</option>
+              <option value="USD">Dólares ($)</option>
+            </select>
+          </div>
+
+          <div class="col-12 mb-3">
+            <label class="form-label">Efectivo Recibido</label>
+            <div class="input-group">
+              <span class="input-group-text fw-bold">
+                {{ monedaPago === 'USD' ? '$' : 'C$' }}
+                
+              </span>
+              <input type="number" 
+                     id="inputMontoRecibido"
+                     class="form-control form-control-lg fw-bold text-success" 
+                     [(ngModel)]="montoRecibido"
+                     (input)="calcularCambio()"
+                     placeholder="0.00" />
+                     
+            </div>
+            <!--eesto es para mostra la tasa de cambio
+            @if (monedaPago === 'USD') {
+                      <div class="text-muted small mt-1">
+                        Equivalente: C$ {{ (montoRecibido * tasaCambio) | currency: 'NIO' : 'symbol-narrow' }} 
+                        (Tasa: {{ tasaCambio }})
+                      </div>
+                      }
+                      -->
+          </div>
+
+          <div class="col-12 text-center p-3 bg-light rounded-3 border-dashed">
+            <div class="text-muted small">Su Cambio:</div>
+            <div class="h2 mb-0" [class.text-danger]="cambio < 0" [class.text-success]="cambio >= 0">
+              {{ cambio | currency: 'NIO' : 'symbol-narrow' }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-link link-secondary" (click)="cerrarModal()">
+          Cancelar
+        </button>
+        <button type="button" 
+                class="btn btn-primary ms-auto" 
+                [disabled]="cambio < 0 || isSaving"
+                (click)="procesarPago()">
+          @if (isSaving) {
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            Procesando...
+          } @else {
+            <i class="ti ti-check me-2"></i> Confirmar y Facturar
+          }
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>

@@ -21,7 +21,7 @@ import { validateEmail } from '../utils/commons';
         >
           <app-icon [name]="'Store'" />
         </span>
-        <Text tag="h2" bold="black" [italic]="true" class="mb-4 d-block"> Variedades Pro </Text>
+        <Text tag="h2" bold="black" [italic]="true" class="mb-4 d-block"> Cosmeticos Moises </Text>
         <Text>Gestión Inteligente de Inventario y Ventas</Text>
       </div>
       <div class="card-body">
@@ -37,15 +37,17 @@ import { validateEmail } from '../utils/commons';
           </div>
         }
         <app-input
-          label="Correo electronico"
+          label="Usuario"
           name="email"
           (onChange)="changeForm($event)"
           class="mb-3"
           [iClass]="(invalidEmail() && 'is-invalid') || ''"
         >
+        <!--
           @if (invalidEmail()) {
-            <div class="invalid-feedback">Por favor, ingrese un correo electronico valido!</div>
+            <div class="invalid-feedback">Por favor, ingrese un usuario valido!</div>
           }
+            -->
         </app-input>
         <app-input
           label="Contraseña"
@@ -67,7 +69,7 @@ import { validateEmail } from '../utils/commons';
           </Text>
         </button>
         <Text class="text-muted text-center d-block mt-2" [tag]="'smallBody'">
-          V 0.2.0 • Authorized Personnel Only
+          V 1.0.0 • Roesga
         </Text>
       </div>
     </div>
@@ -98,41 +100,145 @@ export class LoginComponent implements OnInit {
     const { name, value } = e.target as HTMLInputElement;
     if (name in this.formData()) this.formData.update((prev) => ({ ...prev, [name]: value }));
   }
-
+  /*
   login() {
     this.loading.update(() => true);
+    this.errorMsg.update(() => ''); // Limpiar errores previos linea nueva
     this.authHttpService
       .login(this.formData()['email'], this.formData()['password'])
       .pipe(
+        // 1. Validar autenticación de Supabase Auth
         map(({ error, data }) => {
           if (error) {
             console.error(error);
-            this.errorMsg.update(() => 'Email o contraseña equivocados!');
+            this.errorMsg.update(() => 'Usuario o contraseña equivocados!');
             return null;
           }
-          this.errorMsg.update(() => '');
+          //this.errorMsg.update(() => '');
           return data;
         }),
-        catchError(() => {
+
+        filter((res) => !!res),
+        // 2. Buscar datos en tu tabla 'public.usuario'
+        switchMap((dataAuth) => 
+          this.authHttpService.getUserInfo(dataAuth.user.id).pipe(
+            map(({ error, data }) => {
+              if (error || !data || data.length === 0) {
+                throw new Error('No se encontraron datos vinculados a este correo.');
+              }
+              return data[0]; // Retornamos el primer usuario encontrado
+            })
+          )
+        ),
+
+        // 3. Validar si el usuario está activo y procesar login
+        tap((usuarioDB) => {
+          if (!usuarioDB.activo) {
+            // Si no está activo, forzamos cierre de sesión técnica
+            this.authHttpService.signOut(); 
+            throw new Error('Tu cuenta está desactivada. Contacta al administrador.');
+          }
+
+          // Construir data y guardar sesión
+          const user = this.authService.buildUserData(usuarioDB);
+          this.authService.setLogin(user);
+          
+          // Navegar al dashboard
+          this.router.navigateByUrl('/');
+        }),
+        // Manejo de errores de todo el flujo
+        catchError((err) => {
+          console.error('Login Error:', err);
+          this.errorMsg.update(() => err.message || 'Error inesperado al iniciar sesión');
           this.loading.update(() => false);
           return of(null);
         }),
-        filter((res) => !!res),
-        switchMap((dataAuth) => {
-          return this.authHttpService.getUserInfo(dataAuth.user.id).pipe(
-            tap(({ error, data }) => {
-              if (error) this.errorMsg.update(() => 'No se encontro datos del email registrado.');
-              if (data && data.length) {
-                const user = this.authService.buildUserData(data[0]);
-                this.authService.setLogin(user);
-                this.router.navigateByUrl('/');
-              }
-            }),
-          );
-        }),
+        
       )
       .subscribe((e) => {
         this.loading.update(() => false);
       });
   }
+  */
+/*
+  login() {
+   this.loading.update(() => true);
+   this.errorMsg.update(() => '');
+
+   this.authHttpService.logintecnico()
+    .pipe(
+      switchMap(({ data: authData, error: authError }) => {
+        if (authError) throw new Error('Credenciales incorrectas');
+        
+        // Buscamos la info extendida en tu tabla 'usuario'
+        return this.authHttpService.getUserInfo(authData.user.id);
+      }),
+      tap(({ data, error }) => {
+        if (error || !data || data.length === 0) {
+          this.authHttpService.signOut().subscribe();
+          throw new Error('No tienes un perfil creado en el sistema.');
+        }
+
+        const usuarioDB = data[0];
+
+        // VERIFICACIÓN CRÍTICA: ¿Está activo?
+        if (!usuarioDB.activo) {
+          this.authHttpService.signOut().subscribe();
+          throw new Error('Tu cuenta está desactivada.');
+        }
+
+        // Si llegamos aquí, el usuario es válido y está activo
+        // El objeto usuarioDB ya trae los roles y permisos gracias a tu select
+        const user = this.authService.buildUserData(usuarioDB);
+        this.authService.setLogin(user);
+        this.router.navigateByUrl('/');
+      }),
+      catchError((err) => {
+        this.errorMsg.update(() => err.message || 'Error en el inicio de sesión');
+        this.loading.update(() => false);
+        return of(null);
+      })
+    )
+    .subscribe(() => {
+      this.loading.update(() => false);
+    });
+  }
+  */
+
+  login() {
+  this.loading.update(() => true);
+  this.errorMsg.update(() => '');
+
+  // Primero aseguramos una conexión técnica con Supabase
+  this.authHttpService.logintecnico().pipe(
+    switchMap(() => {
+      // Ahora buscamos al usuario real en tu tabla personalizada
+      return this.authHttpService.loginPersonalizado(
+        this.formData()['email'], 
+        this.formData()['password']
+      );
+    }),
+    tap(({ data, error }) => {
+      if (error || !data) {
+        throw new Error('Usuario o contraseña de sistema incorrectos');
+      }
+
+      if (!data.activo) {
+        throw new Error('Este usuario está desactivado.');
+      }
+
+      // Si todo está bien, guardamos los datos del usuario de tu tabla
+      const user = this.authService.buildUserData(data);
+      this.authService.setLogin(user);
+      this.router.navigateByUrl('/');
+    }),
+    catchError((err) => {
+      this.errorMsg.update(() => err.message || 'Error al iniciar sesión');
+      return of(null);
+    })
+  ).subscribe(() => {
+    this.loading.update(() => false);
+  });
+}
+
 }

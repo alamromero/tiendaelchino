@@ -12,7 +12,7 @@
         >
           <app-icon name="Store" class="d-block" [size]="18" />
         </span>
-        <Text tag="h4" class="text-white" [italic]="true" [bold]="'black'"> Variedades Pro </Text>
+        <Text tag="h4" class="text-white" [italic]="true" [bold]="'black'"> Cosmeticos Moises </Text>
       </div>
       <div
         [class]="{ collapse: true, 'navbar-collapse': true, show: showSidebar }"
@@ -39,11 +39,20 @@
                     <Text>Clientes</Text>
                   </app-navItem>
                 </div>
+                @if (authService.esCajero()) {
                 <div>
                   <app-navItem link="/history">
                     <Text>Historial</Text>
                   </app-navItem>
                 </div>
+                }
+                @if (authService.esCajero()) {
+                <div>
+                  <app-navItem link="/cajero">
+                    <Text>Cajero</Text>
+                  </app-navItem>
+                </div>
+                }
               </ng-container>
             </app-navItem>
           </li>
@@ -118,3 +127,5 @@
     </div>
   </div>
 </div>
+
+<app-usuario-modal id="modal-usuario" class="modal fade" ...></app-usuario-modal>

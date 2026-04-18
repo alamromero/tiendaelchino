@@ -7,11 +7,12 @@ import { HeaderComponent } from './components/header/header.component';
 import { NavItemComponent } from './components/navItem/navItem.component';
 import { IconComponent } from '../components/Icon/icon.component';
 import { AuthHttpServices } from '../login/services/auth-https.services';
+import { UsuarioModalComponent } from './components/header/usuario-modal.component';
 
 @Component({
   selector: 'selector-name',
   templateUrl: './layout.component.html',
-  imports: [RouterOutlet, TextComponent, HeaderComponent, NavItemComponent, IconComponent],
+  imports: [RouterOutlet, TextComponent, HeaderComponent, NavItemComponent, IconComponent,UsuarioModalComponent],//esto se agrega
 })
 export class LayoutComponent implements OnInit, OnDestroy {
   protected readonly title = signal('inventary-prototype');
@@ -19,7 +20,7 @@ export class LayoutComponent implements OnInit, OnDestroy {
   showSidebar: boolean = false;
 
   constructor(
-    private authService: AuthService,
+    public authService: AuthService,
     private authHttpService: AuthHttpServices,
     private router: Router,
   ) {}

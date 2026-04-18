@@ -7,7 +7,7 @@ import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 import { createClient } from '@supabase/supabase-js';
 import { Observable, from } from 'rxjs';
-import { map } from 'rxjs/operators';
+import { map,switchMap } from 'rxjs/operators';
 import jsPDF from 'jspdf';
 
 @Injectable({ providedIn: 'root' })
@@ -148,7 +148,7 @@ async obtenerSugerenciasRapidas(texto: string, atributo: string, valorAttr: stri
   const { data } = await query.limit(5); // Solo las primeras 5 sugerencias
   return data || [];
 }
-
+  /*
   //para crear la factura
   //crearFactura(datos: any) { return this.http.post(`${environment.apiUrl}/check-in`, datos); }
   crearFactura(datos: any) {
@@ -173,7 +173,7 @@ async obtenerSugerenciasRapidas(texto: string, atributo: string, valorAttr: stri
       }),
     );
   }
-
+  */
   obtenerTodos(): Observable<Cliente[]> {
     return from(this.supabase.client.rpc('obtener_clientes')).pipe(
       map((res) => {
@@ -222,117 +222,254 @@ async obtenerSugerenciasRapidas(texto: string, atributo: string, valorAttr: stri
   */
   getFacturaCompleta(facturaId: number) {
     return from(
-      this.supabase.client.rpc('obtener_detalle_factura', { p_factura_id: facturaId }),
+      this.supabase.client.rpc('obtener_detalle_factura_co', { p_factura_id: facturaId }),
     ).pipe(map((res) => res.data));
   }
   generarTicketPro(factura: any) {
-      // Aumentamos el alto dinámico: cada item ahora puede ocupar unas 3 líneas (aprox 12mm)
-      const altoDinamico = 110 + (factura.items.length * 12); 
-      const doc = new jsPDF('p', 'mm', [80, altoDinamico]);
+  // Ajuste de alto dinámico
+  const altoDinamico = 130 + (factura.items.length * 15); 
+  const doc = new jsPDF('p', 'mm', [80, altoDinamico]);
+  const margin = 5;
+  const valueX = 75; // Alineación derecha para montos
+  const labelX = 35; // Alineación izquierda para etiquetas de totales
+
+  // 1. Encabezado
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.text('Cosmeticos Moises Velasquez', 40, 10, { align: 'center' });
   
-      // 1. Encabezado
-      doc.setFontSize(14);
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'normal');
+  doc.text('RUC: 0012605900001X', 40, 14, { align: 'center' });
+  doc.text('Chinandega, Nicaragua', 40, 18, { align: 'center' });
+
+  // 2. Info de Factura
+  doc.text(`Factura: # ${factura.id}`, margin, 25);
+  doc.text(`Fecha: ${new Date().toLocaleString()}`, margin, 29);
+  doc.text(`Cliente: ${factura.cliente?.nombre || 'Cosmeticos Moises'}`, margin, 33);
+  doc.text('-'.repeat(45), margin, 37);
+
+  // 3. Detalle de Productos
+  let y = 42;
+  factura.items.forEach((item: any) => {
+      // Línea 1: Nombre
       doc.setFont('helvetica', 'bold');
-      doc.text('COMERCIAL JAZMIN', 40, 10, { align: 'center' });
-      
       doc.setFontSize(8);
+      // Si el nombre es 'undefined', ponemos un texto por defecto
+      const nombreProd = item.nombre || 'Producto';
+      doc.text(nombreProd.substring(0, 35), margin, y);
+      
+      // Línea 2: Detalles
+      y += 4;
       doc.setFont('helvetica', 'normal');
-      doc.text('RUC: 0012605900001X', 40, 14, { align: 'center' });
-      doc.text('Chinandega, Nicaragua', 40, 18, { align: 'center' });
-  
-      // 2. Info de Factura
-      doc.text(`Factura: # ${factura.id}`, 5, 25);
-      doc.text(`Fecha: ${new Date().toLocaleString()}`, 5, 29);
-      doc.text(`Cliente: ${factura.cliente?.nombre || 'Comercial Jazmin'}`, 5, 33);
-      doc.text('-'.repeat(45), 5, 37);
-  
-      // 3. Detalle de Productos
-      let y = 42;
+      doc.setFontSize(7);
+      //const detalles = `${item.producto || ''} | ${item.color || ''} | Talla: ${item.talla || 'N/A'}`;
+      const detalles = `${item.producto || 'N/A'}`;
+      doc.text(detalles, margin, y);
+
+      // Línea 3: Cantidad y Precios
+      y += 4;
       doc.setFontSize(8);
+      const subtotalLinea = (item.cantidad || 0) * (item.precio_unitario || 0);
+      doc.text(`${item.cantidad} x C$ ${item.precio_unitario?.toFixed(2)}`, margin, y);
+      doc.text(`C$ ${subtotalLinea.toFixed(2)}`, valueX, y, { align: 'right' });
       
-      factura.items.forEach((item: any) => {
-          // Línea 1: Nombre + Marca
-          const descripcionPrincipal = `${item.nombre} ${item.marca ? '[' + item.marca + ']' : ''}`;
-          doc.setFont('helvetica', 'bold');
-          doc.text(descripcionPrincipal.substring(0, 35), 5, y);
-          
-          // Línea 2: Subcategoría y Atributos (Color, Talla, etc.)
-          y += 4;
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7);
-          const detalles = `${item.subcategoria || ''} | ${item.color || ''} | Talla: ${item.talla || 'N/A'}`;
-          doc.text(detalles, 5, y);
+      y += 7; // Espacio mayor entre productos para evitar choques
+  });
+
+  // 4. Sección de Totales (REDISEÑADA PARA EVITAR ENTRELAZADO)
+y += 4;
+doc.setFont('helvetica', 'normal');
+doc.text('-'.repeat(45), margin, y);
+
+doc.setFontSize(9);
+const colEtiqueta = 5;  // Volvemos a la izquierda para tener más espacio
+const colMonto = 75;    // El monto se queda a la derecha
+
+y += 6; 
+doc.text('SUBTOTAL:', colEtiqueta, y);
+doc.text(`C$ ${factura.subtotal.toFixed(2)}`, colMonto, y, { align: 'right' });
+
+y += 5;
+doc.text('IVA (15%):', colEtiqueta, y);
+doc.text(`C$ ${(factura.iva || 0).toFixed(2)}`, colMonto, y, { align: 'right' });
+
+if (factura.descuento > 0) {
+    y += 5;
+    doc.text('DESCUENTO:', colEtiqueta, y);
+    doc.text(`- C$ ${factura.descuento.toFixed(2)}`, colMonto, y, { align: 'right' });
+}
+
+// SECCIÓN DEL TOTAL (Con mucho más aire)
+y += 10; // Espacio extra antes del Total
+doc.setFont('helvetica', 'bold');
+doc.setFontSize(12); // Un poco más grande para que destaque
+doc.text('TOTAL A PAGAR:', colEtiqueta, y);
+doc.text(`C$ ${factura.total.toFixed(2)}`, colMonto, y, { align: 'right' });
+
+// 5. Pago y Cambio
+y += 10; // Espacio extra después del Total
+doc.setFont('helvetica', 'normal');
+doc.setFontSize(9);
+doc.text('RECIBIDO:', colEtiqueta, y);
+doc.text(`C$ ${(factura.monto_recibido || 0).toFixed(2)}`, colMonto, y, { align: 'right' });
+
+y += 6; 
+doc.setFont('helvetica', 'bold');
+doc.text('CAMBIO:', colEtiqueta, y);
+doc.text(`C$ ${(factura.cambio || 0).toFixed(2)}`, colMonto, y, { align: 'right' });
+
+  // 6. Pie de página
+  y += 15;
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'italic');
+  doc.text('¡Gracias por su compra!', 40, y, { align: 'center' });
+  doc.text('No se aceptan devoluciones después de 24h', 40, y + 4, { align: 'center' });
+
+  // --- LÓGICA DE VENTANA CENTRADA ---
+  const pdfBlob = doc.output('blob');
+  const url = URL.createObjectURL(pdfBlob);
   
-          // Línea 3: Cantidad, Precio Unitario y Subtotal de línea
-          y += 4;
-          doc.setFontSize(8);
-          const subtotalLinea = item.cantidad * item.precio_unitario;
-          doc.text(`${item.cantidad} x C$ ${item.precio_unitario.toFixed(2)}`, 5, y);
-          doc.text(`C$ ${subtotalLinea.toFixed(2)}`, 75, y, { align: 'right' });
-          
-          y += 6; // Espacio entre productos
-      });
+  const w = 450;
+  const h = 700;
+  const left = (window.screen.width / 2) - (w / 2);
+  const top = (window.screen.height / 2) - (h / 2);
   
-      // 4. Totales
-      y += 2;
-      doc.text('-'.repeat(45), 5, y);
+  const windowFeatures = `width=${w},height=${h},left=${left},top=${top},menubar=no,toolbar=no,location=no,status=no`;
+  
+  const nuevaVentana = window.open(url, 'TicketVenta', windowFeatures) as Window;
+  
+  if (nuevaVentana) {
+    // Escribimos un pequeño HTML para envolver el PDF y ponerle título
+    nuevaVentana.document.write(`
+        <html>
+            <head>
+                <title>Factura # ${factura.id}</title>
+                <style>
+                    body { margin: 0; padding: 0; overflow: hidden; }
+                    iframe { border: none; width: 100%; height: 100%; }
+                </style>
+            </head>
+            <body>
+                <iframe src="${url}"></iframe>
+            </body>
+        </html>
+    `);
+    nuevaVentana.document.close();
+} else {
+    alert("Por favor, permite las ventanas emergentes.");
+}
+}
+
+    // En tu archivo de servicio de ventas:
+// se puede agreagr esto al final  sino siurve se quita
+//detalles:factura_detalle(cantidad, subtotal, producto:id_producto(nombre))
+async getFacturasPendientes() {
+  const { data, error } = await this.supabase.client
+    .from('factura')
+    .select(`
+      id,
+      fecha_facturacion,
+      total,
+      estado,
+      id_cliente,
+      id_dependiente,
+      cliente:id_cliente (nombre),
+      dependiente:id_dependiente (correo)
+      detalles:factura_detalle(cantidad, subtotal, producto:id_producto(nombre))
+    `)
+    .eq('estado', 'Pendiente')
+    .order('fecha_facturacion', { ascending: true }); // Las más viejas primero para despachar en orden
+
+  if (error) {
+    console.error("Error Supabase:", error);
+    throw error;
+  }
+  return data;
+}
+
+async actualizarEstadoVenta(idFactura: number, datosPago: any) {
+  const { data, error } = await this.supabase.client
+    .from('factura')
+    .update({
+      estado: datosPago.estado,
+      tipo_pago: datosPago.metodo_pago,
+      tipo_cambio: datosPago.tasaCambio, // Mapeamos 'metodo_pago' a la columna 'tipo_pago'
+      // IMPORTANTE: Solo deja las siguientes dos líneas si agregaste 
+      // estas columnas a tu tabla 'factura' en SQL. 
+      // Si no las has agregado, coméntalas con // para que no den error.
+      monto_recibido: datosPago.monto_recibido, 
+      cambio: datosPago.cambio,
       
-      doc.setFontSize(9);
-      const labelX = 40;
-      const valueX = 75;
-  
-      y += 5;
-      doc.text('SUBTOTAL:', labelX, y);
-      doc.text(`C$ ${factura.subtotal.toFixed(2)}`, valueX, y, { align: 'right' });
-  
-      y += 5;
-      doc.text('IVA (15%):', labelX, y);
-      doc.text(`C$ ${(factura.iva).toFixed(2)}`, valueX, y, { align: 'right' });
-  
-      if (factura.descuento > 0) {
-          y += 5;
-          doc.text('DESCUENTO:', labelX, y);
-          doc.text(`- C$ ${factura.descuento_total.toFixed(2)}`, valueX, y, { align: 'right' });
-      }
-  
-      y += 6;
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(11);
-      doc.text('TOTAL A PAGAR:', labelX, y);
-      doc.text(`C$ ${factura.total.toFixed(2)}`, valueX, y, { align: 'right' });
-  
-      // 5. Pago y Cambio
-      y += 8;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
-      doc.text('RECIBIDO:', labelX, y);
-      doc.text(`C$ ${(factura.montoPagado || 0).toFixed(2)}`, valueX, y, { align: 'right' });
-  
-      y += 5;
-      doc.setFont('helvetica', 'bold');
-      doc.text('CAMBIO:', labelX, y);
-      doc.text(`C$ ${(factura.cambio || 0).toFixed(2)}`, valueX, y, { align: 'right' });
-  
-      // 6. Pie de página
-      y += 12;
-      doc.setFontSize(8);
-      doc.setFont('helvetica', 'italic');
-      doc.text('¡Gracias por su compra!', 40, y, { align: 'center' });
-      doc.text('No se aceptan devoluciones después de 24h', 40, y + 4, { align: 'center' });
-  
-      // Salida del PDF (Mantenemos tu lógica de ventana derecha)
-      const pdfBlob = doc.output('blob');
-      const url = URL.createObjectURL(pdfBlob);
-      const windowFeatures = `width=400,height=600,left=${window.screen.width - 400},top=0,menubar=no,toolbar=no`;
+      id_cajero: datosPago.id_cajero 
+    })
+    .eq('id', idFactura)
+    .select();
+
+  if (error) {
+    console.error("Error en Supabase:", error.message);
+    throw error;
+  }
+  return data;
+}
+
+ // En VentasHttpServices
+
+// 1. Crear factura (Sirve para Pendiente o Pagada)
+  crearFactura(datos: any, estado: 'Pendiente' | 'Pagada' = 'Pendiente', origenId: number | null = null) {
+  return from(
+    this.supabase.client.rpc('crear_factura1', {
+      p_id_cliente: datos.id_cliente,
+      p_id_moneda: datos.id_moneda,
+      p_id_usuario: datos.id_usuario, // Este lo usa el RPC
+      p_tipo_pago: datos.tipo_pago,
+      p_tipo_cambio: datos.tipo_cambio,
+      p_subtotal: datos.subtotal,
+      p_iva: datos.iva,
+      p_descuento: datos.descuento,
+      p_total: datos.total,
+      p_items: datos.p_items,
+      p_id_sucursal: datos.id_sucursal,
+    }),
+  ).pipe(
+    switchMap((res: any) => {
+      if (res.error) throw res.error;
       
-      const nuevaVentana = window.open(url, 'TicketVenta', windowFeatures);
-      if (!nuevaVentana) {
-          const link = document.createElement('a');
-          link.href = url;
-          link.target = '_blank';
-          link.click();
-      }
-    }
+      // Manejo seguro del ID que devuelve el RPC
+      const facturaId = typeof res.data === 'object' ? res.data.id : res.data;
+
+      // IMPORTANTE: Aquí es donde actualizamos los campos adicionales
+      return from(this.supabase.client
+        .from('factura')
+        .update({ 
+          estado: estado, 
+          factura_origen_id: origenId,
+          id_dependiente: datos.id_dependiente // <--- AGREGAMOS ESTO PARA ASEGURAR EL VÍNCULO
+        })
+        .eq('id', facturaId)
+        .select()
+      );
+    }),
+    map(res => {
+      if (res.error) throw res.error;
+      return res.data;
+    })
+   );
+  }
+
+// 2. Anular factura (Devolver Stock)
+// IMPORTANTE: Deberías crear una función RPC 'anular_factura' que devuelva el stock 
+// automáticamente para que sea atómico.
+ // ventas-http.service.ts
+async anularFactura(idFactura: number, idUsuario: number) {
+  const { data, error } = await this.supabase.client.rpc('anular_factura_stock', {
+    p_id_factura: idFactura,
+    p_id_usuario: idUsuario 
+  });
+
+  if (error) throw error;
+  return data;
+}
   /*
   generarTicketPro(factura: any) {
   const altoDinamico = 100 + (factura.items.length * 5); 
@@ -530,6 +667,60 @@ async obtenerSugerenciasRapidas(texto: string, atributo: string, valorAttr: stri
   logout() {
     return from(this.supabase.signOut());
   }
+
+  //esto es para que se peuda realizar las acciones de el cajero
+  // ventas.service.ts
+/*
+// 1. Crear la factura inicial (Dependiente)
+async crearPreventa(venta: any, productos: any[]) {
+  const { data: factura, error } = await this.supabase.client
+    .from('ventas')
+    .insert([{ ...venta, estado: 'Pendiente' }])
+    .select()
+    .single();
+
+  if (error) throw error;
+
+  // Insertar detalles y RESTAR inventario (ya se aparta el producto)
+  await this.insertarDetallesYRestarStock(factura.id, productos);
+  return factura;
+}
+
+// 2. Anular factura (Cajero o edición) - DEVUELVE al inventario
+async anularFactura(idFactura: string, idUsuario: string) {
+  // Obtenemos los productos de esa factura para devolverlos al stock
+  const { data: detalles } = await this.supabase.client
+    .from('ventas_detalle')
+    .select('id_producto, cantidad')
+    .eq('id_venta', idFactura);
+
+  if (detalles) {
+    for (const item of detalles) {
+      await this.sumarStock(item.id_producto, item.cantidad);
+    }
+  }
+
+  return await this.supabase.client
+    .from('ventas')
+    .update({ estado: 'Cancelada', id_cajero: idUsuario })
+    .eq('id', idFactura);
+}
+*/
+// 3. Confirmar Pago (Cajero)
+async confirmarPago(idFactura: string, datosPago: any) {
+  return await this.supabase.client
+    .from('ventas')
+    .update({ 
+      estado: 'Pagada', 
+      ...datosPago 
+    })
+    .eq('id', idFactura);
+ } 
+
+
+
+
+
 }
 //import { createClient } from '@supabase/supabase-js';
 /*
